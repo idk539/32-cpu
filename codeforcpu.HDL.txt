@@ -1,0 +1,86 @@
+﻿module simple_cpu32(
+    input clk,
+    input reset,
+    input [31:0] instr,         // instruction from instruction memory
+    output reg [31:0] pc,       // program counter
+    output reg [31:0] mem_addr, // address to data memory
+    output reg mem_write,       // write enable to data memory
+    output reg [31:0] mem_wdata,// data to write to memory
+    input [31:0] mem_rdata      // data read from memory
+);
+
+
+    reg [31:0] regs[0:15];      // 16 general purpose registers (r0-r15)
+
+
+    // Instruction fields
+    wire [3:0] opcode = instr[31:28];
+    wire [3:0] rd     = instr[27:24];
+    wire [3:0] rs1    = instr[23:20];
+    wire [3:0] rs2    = instr[19:16];
+    wire [15:0] imm   = instr[15:0];
+
+
+    wire [31:0] imm32 = {16'b0, imm};
+
+
+    always @(posedge clk or posedge reset) begin
+        if (reset) begin
+            pc <= 0;
+        end else begin
+            mem_write <= 0; // default: no write
+            case (opcode)
+                4'h0: begin // NOP
+                    pc <= pc + 4;
+                end
+                4'h1: begin // ADD rd, rs1, rs2
+                    regs[rd] <= regs[rs1] + regs[rs2];
+                    pc <= pc + 4;
+                end
+                4'h2: begin // SUB rd, rs1, rs2
+                    regs[rd] <= regs[rs1] - regs[rs2];
+                    pc <= pc + 4;
+                end
+                4'h3: begin // AND rd, rs1, rs2
+                    regs[rd] <= regs[rs1] & regs[rs2];
+                    pc <= pc + 4;
+                end
+                4'h4: begin // OR rd, rs1, rs2
+                    regs[rd] <= regs[rs1] | regs[rs2];
+                    pc <= pc + 4;
+                end
+                4'h5: begin // XOR rd, rs1, rs2
+                    regs[rd] <= regs[rs1] ^ regs[rs2];
+                    pc <= pc + 4;
+                end
+                4'h6: begin // ADDI rd, rs1, imm
+                    regs[rd] <= regs[rs1] + imm32;
+                    pc <= pc + 4;
+                end
+                4'h7: begin // LOAD rd, [rs1+imm]
+                    mem_addr <= regs[rs1] + imm32;
+                    regs[rd] <= mem_rdata;
+                    pc <= pc + 4;
+                end
+                4'h8: begin // STORE rs2, [rs1+imm]
+                    mem_addr <= regs[rs1] + imm32;
+                    mem_wdata <= regs[rs2];
+                    mem_write <= 1;
+                    pc <= pc + 4;
+                end
+                4'h9: begin // JUMP imm
+                    pc <= imm32;
+                end
+                4'hA: begin // BEQ rs1, rs2, imm
+                    if (regs[rs1] == regs[rs2])
+                        pc <= imm32;
+                    else
+                        pc <= pc + 4;
+                end
+                default: begin // UNKNOWN
+                    pc <= pc + 4;
+                end
+            endcase
+        end
+    end
+endmodule
